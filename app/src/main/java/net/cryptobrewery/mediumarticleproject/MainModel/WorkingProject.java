@@ -1,29 +1,31 @@
 package net.cryptobrewery.mediumarticleproject.MainModel;
 
-import android.util.Log;
-
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 import io.reactivex.Observable;
-import io.reactivex.ObservableEmitter;
-import io.reactivex.ObservableOnSubscribe;
-import io.reactivex.schedulers.Schedulers;
 
 public class WorkingProject {
 
     private String projectName;
     private String projectFullPath;
-    private List<String> projectFiles = new ArrayList<>();
+    private final List<String> projectFiles = new ArrayList<>();
 
-    private static WorkingProject Instance;
+    private static volatile WorkingProject instance;
 
-    public static WorkingProject getInstance(){
-        if(Instance == null){
-            Instance = new WorkingProject();
+    private WorkingProject() {
+    }
+
+    public static WorkingProject getInstance() {
+        if (instance == null) {
+            synchronized (WorkingProject.class) {
+                if (instance == null) {
+                    instance = new WorkingProject();
+                }
+            }
         }
-        return Instance;
+        return instance;
     }
 
     public String getProjectName() {
@@ -42,16 +44,19 @@ public class WorkingProject {
         this.projectFullPath = projectFullPath;
     }
 
-    public void addFileToProject(String a){
-            projectFiles.add(a);
+    public void addFileToProject(String fileName) {
+        projectFiles.add(fileName);
     }
 
-    public Observable<String> listFilesInDir(File f) {
+    public Observable<String> listFilesInDir(File directory) {
         return Observable.create(emitter -> {
-            File[] files = f.listFiles();
-            for(File file:files) {
-                if(!file.isDirectory())
-                    emitter.onNext(file.getName());
+            File[] files = directory.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (!file.isDirectory()) {
+                        emitter.onNext(file.getName());
+                    }
+                }
             }
             emitter.onComplete();
         });

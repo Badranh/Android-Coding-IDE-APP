@@ -2,40 +2,48 @@ package net.cryptobrewery.mediumarticleproject.MainModel;
 
 import java.io.File;
 import java.util.ArrayList;
-import io.reactivex.Observable;
-import io.reactivex.schedulers.Schedulers;
+import java.util.List;
 
+import io.reactivex.Observable;
 
 public class Projects {
-    private  ArrayList<String> filesAssociated= new ArrayList<>() ;
-    private static Projects Instance = new Projects();
 
-    public static Projects getInstance(){
-        if(Instance == null){
-            Instance = new Projects();
-        }
-        return Instance;
+    private final List<String> projectNames = new ArrayList<>();
+    private static volatile Projects instance;
+
+    private Projects() {
     }
 
-
-    public void addAssociatedFile( String file) {
-        filesAssociated.add(file);
-    }
-
-    public  ArrayList<String> getFilesAssociated() {
-        return filesAssociated;
-    }
-
-
-    public Observable<String> listDirs(File f) {
-        return Observable.create(emitter -> {
-            File[] files = f.listFiles();
-            for(File file:files) {
-                if(file.isDirectory())
-                    emitter.onNext(file.getName());
+    public static Projects getInstance() {
+        if (instance == null) {
+            synchronized (Projects.class) {
+                if (instance == null) {
+                    instance = new Projects();
+                }
             }
-        });
-
+        }
+        return instance;
     }
 
+    public void addProjectName(String name) {
+        projectNames.add(name);
+    }
+
+    public List<String> getProjectNames() {
+        return projectNames;
+    }
+
+    public Observable<String> listDirs(File directory) {
+        return Observable.create(emitter -> {
+            File[] files = directory.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (file.isDirectory()) {
+                        emitter.onNext(file.getName());
+                    }
+                }
+            }
+            emitter.onComplete();
+        });
+    }
 }

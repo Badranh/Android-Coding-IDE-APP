@@ -1,11 +1,11 @@
 package net.cryptobrewery.mediumarticleproject.WorkingProject;
 
-import android.os.Handler;
 import net.cryptobrewery.mediumarticleproject.FileUtils.FileSystem;
 import net.cryptobrewery.mediumarticleproject.MainModel.WorkingProject;
+
 import java.io.File;
 
-public class Presenter implements Contract.UserActions {
+public class Presenter implements Contract.PresenterContract {
 
     private WorkingProject model = WorkingProject.getInstance();
     private Contract.ViewContract view;
@@ -13,30 +13,28 @@ public class Presenter implements Contract.UserActions {
     private boolean codeChangedSinceLastSave = false;
     private FileSystem fileSystem;
 
-     Presenter(Contract.ViewContract view) {
+    Presenter(Contract.ViewContract view) {
         this.view = view;
-        init();
-    }
-
-    private void init() {
-         fileSystem = new FileSystem();
+        fileSystem = new FileSystem();
     }
 
     @Override
     public void onDestroy() {
+        view = null;
         fileSystem = null;
     }
 
     @Override
-    public void setUserFiles(FilesAdapter.ViewHolder viewHolder, int pos) {
-        viewHolder.getFileName().setText(model.getProjectFiles().get(pos));
+    public String getFileName(int position) {
+        return model.getProjectFiles().get(position);
     }
 
     @Override
-    public void onFileClick(int adapterPosition) {
-        currentFile = model.getProjectFiles().get(adapterPosition);
-        File file = new File(model.getProjectFullPath(),currentFile);
+    public void onFileClick(int position) {
+        currentFile = model.getProjectFiles().get(position);
+        File file = new File(model.getProjectFullPath(), currentFile);
         view.setCode(fileSystem.readFile(file));
+        codeChangedSinceLastSave = false;
     }
 
     @Override
@@ -46,47 +44,61 @@ public class Presenter implements Contract.UserActions {
 
     @Override
     public void codeChanged() {
-        codeChangedSinceLastSave=true;
+        codeChangedSinceLastSave = true;
     }
 
     @Override
     public void addFile(String filename) {
-         if(filename.contains(" ") || !filename.contains(".") ){
-             view.showToast("File name is not correct;");
-             return;
-         }
-        if(fileSystem.createFile(filename,model.getProjectFullPath())){
-            view.showToast("File Created");
+        if (filename.contains(" ") || !filename.contains(".")) {
+            view.showToast("File name must contain an extension and no spaces");
+            return;
+        }
+        if (fileSystem.createFile(filename, model.getProjectFullPath())) {
             model.addFileToProject(filename);
             view.refreshFiles();
-        }else{
-            view.showToast("File Already Exists");
+            view.showToast("File created");
+        } else {
+            view.showToast("File already exists");
         }
     }
 
     @Override
-    public void deleteFile(int pos) { view.deleteFileWarning();
-        if(fileSystem.deleteFile(model.getProjectFullPath()+"/"+model.getProjectFiles().get(pos))){
-            model.getProjectFiles().remove(pos);
+    public void deleteFile(int position) {
+        String fileName = model.getProjectFiles().get(position);
+        String filePath = model.getProjectFullPath() + File.separator + fileName;
+        if (fileSystem.deleteFile(filePath)) {
+            model.getProjectFiles().remove(position);
             view.refreshFiles();
-        }else{
-            view.showToast("Failed To Delete");
+            view.showToast("File deleted");
+            if (fileName.equals(currentFile)) {
+                currentFile = null;
+                view.setCode("");
+            }
+        } else {
+            view.showToast("Failed to delete file");
         }
     }
 
     @Override
-    public void saveCurFile() {
-        view.showToast("Saving...");
-        if(codeChangedSinceLastSave && !view.getCode().trim().isEmpty() && currentFile!=null){
-            if(fileSystem.saveFile(view.getCode(),model.getProjectFullPath(),currentFile)){
-                view.showToast("Saved Successfully");
-            }else{
-                view.showToast("Couldn't Save ");
-            }
+    public void saveCurrentFile() {
+        if (currentFile == null) {
+            view.showToast("No file selected");
+            return;
         }
-        else
-            view.showToast("file has not been selected/changed");
+        if (!codeChangedSinceLastSave) {
+            view.showToast("No changes to save");
+            return;
+        }
+        String code = view.getCode();
+        if (code.trim().isEmpty()) {
+            view.showToast("Cannot save empty file");
+            return;
+        }
+        if (fileSystem.saveFile(code, model.getProjectFullPath(), currentFile)) {
+            codeChangedSinceLastSave = false;
+            view.showToast("Saved successfully");
+        } else {
+            view.showToast("Failed to save file");
+        }
     }
-
-
 }

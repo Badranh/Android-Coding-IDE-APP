@@ -5,74 +5,80 @@ import android.os.Environment;
 import net.cryptobrewery.mediumarticleproject.FileUtils.FileSystem;
 import net.cryptobrewery.mediumarticleproject.MainModel.Projects;
 import net.cryptobrewery.mediumarticleproject.MainModel.WorkingProject;
+
 import java.io.File;
+
 import io.reactivex.Observer;
 import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
 import io.reactivex.schedulers.Schedulers;
 
-class Presenter implements MainContract.UserActions {
+class Presenter implements MainContract.PresenterContract {
+
     private MainContract.ViewContract view;
-    private Projects model;
-    private WorkingProject model1;
-    private  Disposable subscribe;
+    private Projects projectsModel;
+    private WorkingProject workingProjectModel;
+    private Disposable loadProjectsDisposable;
     private FileSystem fileSystem;
-    private static final File root = new File(Environment.getExternalStorageDirectory()+File.separator+"projects");
+    private static final File ROOT_DIR = new File(
+            Environment.getExternalStorageDirectory() + File.separator + "projects");
 
-
-    Presenter(MainContract.ViewContract  view) {
+    Presenter(MainContract.ViewContract view) {
         this.view = view;
         init();
     }
 
     private void init() {
-        //init filesystem object
         fileSystem = new FileSystem();
-        //this will initialize main directory of projects for only one time
-        shouldWeCreateDirectory();
-        //get all dirs in main projects dir with RxJava
-        model = Projects.getInstance();
-        model1 = WorkingProject.getInstance();
-        model.getFilesAssociated().clear();
-            subscribe = model.listDirs(root)
-                  .observeOn(Schedulers.io())
-                  .subscribeOn(AndroidSchedulers.mainThread())
-                   .subscribe(s -> {
-                        model.addAssociatedFile(s);
-                        view.refreshRecycler();
-                      });
+        ensureProjectsDirectoryExists();
 
+        projectsModel = Projects.getInstance();
+        workingProjectModel = WorkingProject.getInstance();
+        projectsModel.getProjectNames().clear();
+
+        loadProjectsDisposable = projectsModel.listDirs(ROOT_DIR)
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(name -> {
+                    projectsModel.addProjectName(name);
+                    view.refreshRecycler();
+                });
     }
 
     @Override
-     public void setUserProjects(ProjectAdapter.ViewHolder viewHolder, int pos) {
-            String path = "sdcard/projects/"+model.getFilesAssociated().get(pos);
-            viewHolder.getTvProjectName().setText(model.getFilesAssociated().get(pos));
-            viewHolder.getTvProjectPath().setText(path);
-     }
+    public String getProjectName(int position) {
+        return projectsModel.getProjectNames().get(position);
+    }
+
+    @Override
+    public String getProjectPath(int position) {
+        return ROOT_DIR.getPath() + File.separator + projectsModel.getProjectNames().get(position);
+    }
 
     @Override
     public void onDestroy() {
-        if(subscribe!=null && !subscribe.isDisposed())
-            subscribe.dispose();
-        model = null;
+        if (loadProjectsDisposable != null && !loadProjectsDisposable.isDisposed()) {
+            loadProjectsDisposable.dispose();
+        }
+        view = null;
     }
 
     @Override
-    public int fileAssocSize() {
-        return model.getFilesAssociated().size();
+    public int getProjectCount() {
+        return projectsModel.getProjectNames().size();
     }
 
     @Override
-    public void onProjectClick(int adapterPosition) {
-        //clear previously loaded file if any...
-        model1.getProjectFiles().clear();
-        //show loading
-        view.showLoading(model.getFilesAssociated().get(adapterPosition));
-        //set the full path of project we chose
-        model1.setProjectFullPath(root.getPath()+"/"+model.getFilesAssociated().get(adapterPosition));
-        //get all files in directory
-        model1.listFilesInDir(new File(root.getAbsoluteFile()+"/"+model.getFilesAssociated().get(adapterPosition)))
+    public void onProjectClick(int position) {
+        workingProjectModel.getProjectFiles().clear();
+
+        String projectName = projectsModel.getProjectNames().get(position);
+        view.showLoading(projectName);
+
+        File projectDir = new File(ROOT_DIR, projectName);
+        workingProjectModel.setProjectFullPath(projectDir.getPath());
+
+        workingProjectModel.listFilesInDir(projectDir)
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(new Observer<String>() {
@@ -81,15 +87,16 @@ class Presenter implements MainContract.UserActions {
                     }
 
                     @Override
-                    public void onNext(String s) {
-                        model1.addFileToProject(s);
+                    public void onNext(String fileName) {
+                        workingProjectModel.addFileToProject(fileName);
                     }
 
                     @Override
                     public void onError(Throwable e) {
                         view.cancelLoading();
-                        view.showToast("Project Loading Failed,Please Try Again");
+                        view.showToast("Project loading failed. Please try again.");
                     }
+
                     @Override
                     public void onComplete() {
                         view.moveToWorkingProject();
@@ -99,24 +106,25 @@ class Presenter implements MainContract.UserActions {
 
     @Override
     public void createProject(String projectName) {
-        if(projectName.contains(".") || projectName.contains(" ")){
-            view.showToast("Wrong Project Name");
+        if (projectName.isEmpty()) {
+            view.showToast("Project name cannot be empty");
             return;
         }
-        if(fileSystem.createDir(Environment.getExternalStorageDirectory()+File.separator+"projects/"+projectName)){
-            model.addAssociatedFile(projectName);
-            view.showToast("project successfully created");
-        }else{
-            view.showToast("project already found");
+        if (projectName.contains(".") || projectName.contains(" ")) {
+            view.showToast("Project name cannot contain dots or spaces");
+            return;
+        }
+        String projectPath = ROOT_DIR.getPath() + File.separator + projectName;
+        if (fileSystem.createDir(projectPath)) {
+            projectsModel.addProjectName(projectName);
+            view.refreshRecycler();
+            view.showToast("Project created successfully");
+        } else {
+            view.showToast("Project already exists");
         }
     }
 
-
-    private void shouldWeCreateDirectory(){
-        fileSystem.createDir(Environment.getExternalStorageDirectory()+File.separator+"projects/");
+    private void ensureProjectsDirectoryExists() {
+        fileSystem.createDir(ROOT_DIR.getPath());
     }
-
-
-
-
- }
+}

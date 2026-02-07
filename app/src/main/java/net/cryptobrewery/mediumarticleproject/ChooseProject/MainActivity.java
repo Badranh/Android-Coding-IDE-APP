@@ -16,48 +16,52 @@ import android.widget.Toast;
 import net.cryptobrewery.mediumarticleproject.R;
 import net.cryptobrewery.mediumarticleproject.WorkingProject.WorkingProjectActivity;
 
-public class MainActivity extends AppCompatActivity implements MainContract.ViewContract{
+public class MainActivity extends AppCompatActivity implements MainContract.ViewContract {
 
-    private MainContract.UserActions presenter;
+    private MainContract.PresenterContract presenter;
     private ProjectAdapter adapter;
-    private ProgressDialog dialog;
-    private CardView cardCreateProject;
+    private ProgressDialog progressDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         presenter = new Presenter(this);
+
         RecyclerView projectsRecyclerView = findViewById(R.id.recycler_projects);
-        cardCreateProject=findViewById(R.id.cardCreateProject);
-        cardCreateProject.setOnClickListener(v->{
-            AlertDialog.Builder dialog = new AlertDialog.Builder(this);
-            dialog.setTitle("Please Put Project Name");
-            View view = LayoutInflater.from(MainActivity.this).inflate(R.layout.filename,null,false);
-            EditText fileNameEdt = view.findViewById(R.id.editText);
-            fileNameEdt.setHint("Project Name");
-            dialog.setView(view);
-            dialog.setPositiveButton("Create", (dialog12, which) -> presenter.createProject(fileNameEdt.getText().toString()))
-                    .setNegativeButton("Cancel", (dialog1, which) -> showToast("Canceled"));
-            dialog.show();
-        });
+        CardView cardCreateProject = findViewById(R.id.cardCreateProject);
+
+        cardCreateProject.setOnClickListener(v -> showCreateProjectDialog());
         setupRecyclerView(projectsRecyclerView);
     }
 
-    private void setupRecyclerView(RecyclerView recyclerView){
-        LinearLayoutManager llm = new LinearLayoutManager(this);
-        llm.setOrientation(LinearLayoutManager.VERTICAL);
-        adapter = new ProjectAdapter(presenter) ;
-        recyclerView.setLayoutManager(llm);
+    private void showCreateProjectDialog() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Enter Project Name");
+        View view = LayoutInflater.from(this).inflate(R.layout.filename, null, false);
+        EditText nameInput = view.findViewById(R.id.editText);
+        nameInput.setHint("Project Name");
+        builder.setView(view);
+        builder.setPositiveButton("Create", (dialog, which) ->
+                presenter.createProject(nameInput.getText().toString().trim()));
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
+    }
+
+    private void setupRecyclerView(RecyclerView recyclerView) {
+        LinearLayoutManager layoutManager = new LinearLayoutManager(this);
+        layoutManager.setOrientation(LinearLayoutManager.VERTICAL);
+        adapter = new ProjectAdapter(presenter);
+        recyclerView.setLayoutManager(layoutManager);
         recyclerView.setAdapter(adapter);
     }
 
     @Override
     public void showLoading(String projectName) {
-        dialog = new ProgressDialog(this);
-        dialog.setTitle("Loading Projects");
-        dialog.setMessage("Loading "+projectName+" Please wait...");
-        dialog.show();
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("Loading Project");
+        progressDialog.setMessage("Loading " + projectName + ", please wait...");
+        progressDialog.show();
     }
 
     @Override
@@ -67,7 +71,8 @@ public class MainActivity extends AppCompatActivity implements MainContract.View
 
     @Override
     public void moveToWorkingProject() {
-        startActivity(new Intent(MainActivity.this, WorkingProjectActivity.class));
+        cancelLoading();
+        startActivity(new Intent(this, WorkingProjectActivity.class));
         finish();
     }
 
@@ -78,17 +83,16 @@ public class MainActivity extends AppCompatActivity implements MainContract.View
 
     @Override
     public void cancelLoading() {
-        if(dialog!=null && dialog.isShowing())
-            dialog.cancel();
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
     }
-
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         presenter.onDestroy();
-        if(dialog!= null && dialog.isShowing())
-            dialog.cancel();
-        dialog=null;
+        cancelLoading();
+        progressDialog = null;
     }
 }

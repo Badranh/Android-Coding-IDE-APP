@@ -11,55 +11,60 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.Toast;
+
 import com.jakewharton.rxbinding2.widget.RxTextView;
 
 import net.cryptobrewery.mediumarticleproject.ChooseProject.MainActivity;
-import net.cryptobrewery.mediumarticleproject.MainModel.WorkingProject;
 import net.cryptobrewery.mediumarticleproject.R;
 import net.cryptobrewery.syntaxview.SyntaxView;
 
 import io.reactivex.disposables.Disposable;
 
-
 public class WorkingProjectActivity extends AppCompatActivity implements Contract.ViewContract {
-    private Contract.UserActions presenter;
+
+    private Contract.PresenterContract presenter;
     private FilesAdapter adapter;
     private SyntaxView syntaxView;
-    private EditText fileNameEdt;
-    private Disposable subscribe;
+    private Disposable textChangeDisposable;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_working_project);
+
+        presenter = new Presenter(this);
+
         RecyclerView recyclerView = findViewById(R.id.rec_files);
         CardView saveCard = findViewById(R.id.card_save_cur_file);
         CardView addCard = findViewById(R.id.card_add_new_file);
-        presenter = new Presenter(this);
-        setupRecyclerView(recyclerView);
         syntaxView = findViewById(R.id.syntaxView);
-        subscribe = RxTextView.afterTextChangeEvents(syntaxView.getCode()).subscribe(textViewAfterTextChangeEvent -> {
-            presenter.codeChanged();
-        });
-        addCard.setOnClickListener(v->{
-            AlertDialog.Builder dialog = new AlertDialog.Builder(this);
-            dialog.setTitle("Please Put File Name With Extension");
-            View view = LayoutInflater.from(WorkingProjectActivity.this).inflate(R.layout.filename,null,false);
-            fileNameEdt = view.findViewById(R.id.editText);
-            dialog.setView(view);
-            dialog.setPositiveButton("Create", (dialog12, which) -> presenter.addFile(fileNameEdt.getText().toString()))
-                    .setNegativeButton("Cancel", (dialog1, which) -> showToast("Canceled"));
-            dialog.show();
-        });
-        saveCard.setOnClickListener(v -> {presenter.saveCurFile();});
 
+        setupRecyclerView(recyclerView);
+
+        textChangeDisposable = RxTextView.afterTextChangeEvents(syntaxView.getCode())
+                .subscribe(event -> presenter.codeChanged());
+
+        addCard.setOnClickListener(v -> showAddFileDialog());
+        saveCard.setOnClickListener(v -> presenter.saveCurrentFile());
     }
 
-    private void setupRecyclerView(RecyclerView recyclerView){
-        LinearLayoutManager llm = new LinearLayoutManager(this);
-        llm.setOrientation(LinearLayoutManager.HORIZONTAL);
-        adapter = new FilesAdapter(presenter) ;
-        recyclerView.setLayoutManager(llm);
+    private void showAddFileDialog() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Enter File Name With Extension");
+        View view = LayoutInflater.from(this).inflate(R.layout.filename, null, false);
+        EditText nameInput = view.findViewById(R.id.editText);
+        builder.setView(view);
+        builder.setPositiveButton("Create", (dialog, which) ->
+                presenter.addFile(nameInput.getText().toString().trim()));
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
+    }
+
+    private void setupRecyclerView(RecyclerView recyclerView) {
+        LinearLayoutManager layoutManager = new LinearLayoutManager(this);
+        layoutManager.setOrientation(LinearLayoutManager.HORIZONTAL);
+        adapter = new FilesAdapter(presenter);
+        recyclerView.setLayoutManager(layoutManager);
         recyclerView.setAdapter(adapter);
     }
 
@@ -84,21 +89,17 @@ public class WorkingProjectActivity extends AppCompatActivity implements Contrac
     }
 
     @Override
-    public void deleteFileWarning() {
-        showToast("File Deleted");
-    }
-
-    @Override
     protected void onDestroy() {
         super.onDestroy();
         presenter.onDestroy();
-        if(!subscribe.isDisposed())
-            subscribe.dispose();
+        if (textChangeDisposable != null && !textChangeDisposable.isDisposed()) {
+            textChangeDisposable.dispose();
+        }
     }
 
     @Override
     public void onBackPressed() {
-        startActivity(new Intent(WorkingProjectActivity.this,MainActivity.class));
+        startActivity(new Intent(this, MainActivity.class));
         finish();
     }
 }
