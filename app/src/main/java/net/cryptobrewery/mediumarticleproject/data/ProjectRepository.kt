@@ -6,7 +6,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class ProjectRepository(
-    private val fileSystem: FileSystem = FileSystem()
+    private val fileSystem: FileSystem
 ) {
 
     val rootDir: File = File(

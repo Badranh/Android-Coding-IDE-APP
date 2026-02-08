@@ -1,5 +1,7 @@
 package net.cryptobrewery.mediumarticleproject.ui.projects
 
+import androidx.annotation.StringRes
+
 data class ProjectsState(
     val projects: List<String> = emptyList(),
     val isLoading: Boolean = false,
@@ -16,5 +18,5 @@ sealed interface ProjectsIntent {
 
 sealed interface ProjectsEffect {
     data class NavigateToEditor(val projectName: String) : ProjectsEffect
-    data class ShowToast(val message: String) : ProjectsEffect
+    data class ShowToast(@StringRes val messageResId: Int) : ProjectsEffect
 }

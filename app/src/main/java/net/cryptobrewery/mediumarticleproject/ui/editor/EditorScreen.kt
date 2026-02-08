@@ -41,18 +41,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import net.cryptobrewery.mediumarticleproject.R
 import net.cryptobrewery.mediumarticleproject.ui.theme.CodingFontFamily
+import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun EditorScreen(
     projectName: String,
     onNavigateBack: () -> Unit,
-    viewModel: EditorViewModel = viewModel()
+    viewModel: EditorViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -65,21 +67,33 @@ fun EditorScreen(
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is EditorEffect.ShowToast -> {
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(effect.messageResId), Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
+    EditorScreenContent(
+        state = state,
+        onIntent = viewModel::processIntent,
+        onNavigateBack = onNavigateBack
+    )
+}
+
+@Composable
+fun EditorScreenContent(
+    state: EditorState,
+    onIntent: (EditorIntent) -> Unit,
+    onNavigateBack: () -> Unit
+) {
     if (state.showAddFileDialog) {
         AddFileDialog(
-            onDismiss = { viewModel.processIntent(EditorIntent.DismissAddFileDialog) },
-            onCreate = { viewModel.processIntent(EditorIntent.AddFile(it)) }
+            onDismiss = { onIntent(EditorIntent.DismissAddFileDialog) },
+            onCreate = { onIntent(EditorIntent.AddFile(it)) }
         )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Top bar with files and action buttons
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -90,7 +104,7 @@ fun EditorScreen(
             IconButton(onClick = onNavigateBack) {
                 Icon(
                     Icons.Default.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.editor_back),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -103,31 +117,23 @@ fun EditorScreen(
                     FileChip(
                         name = fileName,
                         isSelected = fileName == state.currentFile,
-                        onClick = {
-                            viewModel.processIntent(EditorIntent.SelectFile(fileName))
-                        },
-                        onLongClick = {
-                            viewModel.processIntent(EditorIntent.DeleteFile(fileName))
-                        }
+                        onClick = { onIntent(EditorIntent.SelectFile(fileName)) },
+                        onLongClick = { onIntent(EditorIntent.DeleteFile(fileName)) }
                     )
                 }
             }
 
-            IconButton(onClick = {
-                viewModel.processIntent(EditorIntent.ShowAddFileDialog)
-            }) {
+            IconButton(onClick = { onIntent(EditorIntent.ShowAddFileDialog) }) {
                 Icon(
                     Icons.Default.Add,
-                    contentDescription = "Add file",
+                    contentDescription = stringResource(R.string.editor_add_file),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
 
-            TextButton(onClick = {
-                viewModel.processIntent(EditorIntent.SaveFile)
-            }) {
+            TextButton(onClick = { onIntent(EditorIntent.SaveFile) }) {
                 Text(
-                    text = "Save",
+                    text = stringResource(R.string.editor_save),
                     fontFamily = CodingFontFamily,
                     color = MaterialTheme.colorScheme.primary,
                     fontSize = 12.sp
@@ -137,7 +143,6 @@ fun EditorScreen(
 
         Divider(color = MaterialTheme.colorScheme.primary)
 
-        // Code editor
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -148,9 +153,7 @@ fun EditorScreen(
         ) {
             BasicTextField(
                 value = state.code,
-                onValueChange = {
-                    viewModel.processIntent(EditorIntent.UpdateCode(it))
-                },
+                onValueChange = { onIntent(EditorIntent.UpdateCode(it)) },
                 textStyle = TextStyle(
                     fontFamily = CodingFontFamily,
                     fontSize = 14.sp,
@@ -204,24 +207,24 @@ private fun AddFileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Enter File Name With Extension") },
+        title = { Text(stringResource(R.string.editor_dialog_title)) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = { Text("filename.ext") },
+                placeholder = { Text(stringResource(R.string.editor_dialog_placeholder)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
             TextButton(onClick = { onCreate(name.trim()) }) {
-                Text("Create")
+                Text(stringResource(R.string.action_create))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )

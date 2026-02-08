@@ -29,16 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
+import net.cryptobrewery.mediumarticleproject.R
 import net.cryptobrewery.mediumarticleproject.ui.theme.CodingFontFamily
+import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun ProjectsScreen(
     onNavigateToEditor: (projectName: String) -> Unit,
-    viewModel: ProjectsViewModel = viewModel()
+    viewModel: ProjectsViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -48,16 +50,27 @@ fun ProjectsScreen(
             when (effect) {
                 is ProjectsEffect.NavigateToEditor -> onNavigateToEditor(effect.projectName)
                 is ProjectsEffect.ShowToast -> {
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(effect.messageResId), Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
+    ProjectsScreenContent(
+        state = state,
+        onIntent = viewModel::processIntent
+    )
+}
+
+@Composable
+fun ProjectsScreenContent(
+    state: ProjectsState,
+    onIntent: (ProjectsIntent) -> Unit
+) {
     if (state.showCreateDialog) {
         CreateProjectDialog(
-            onDismiss = { viewModel.processIntent(ProjectsIntent.DismissCreateDialog) },
-            onCreate = { viewModel.processIntent(ProjectsIntent.CreateProject(it)) }
+            onDismiss = { onIntent(ProjectsIntent.DismissCreateDialog) },
+            onCreate = { onIntent(ProjectsIntent.CreateProject(it)) }
         )
     }
 
@@ -70,14 +83,14 @@ fun ProjectsScreen(
         Spacer(modifier = Modifier.height(60.dp))
 
         Text(
-            text = "CODING HIVE",
+            text = stringResource(R.string.projects_title),
             fontFamily = CodingFontFamily,
             fontSize = 36.sp,
             color = MaterialTheme.colorScheme.primary
         )
 
         Text(
-            text = "projects",
+            text = stringResource(R.string.projects_subtitle),
             fontFamily = CodingFontFamily,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = 8.dp)
@@ -99,13 +112,13 @@ fun ProjectsScreen(
             items(state.projects) { project ->
                 ProjectItem(
                     name = project,
-                    onClick = { viewModel.processIntent(ProjectsIntent.OpenProject(project)) }
+                    onClick = { onIntent(ProjectsIntent.OpenProject(project)) }
                 )
             }
         }
 
         Button(
-            onClick = { viewModel.processIntent(ProjectsIntent.ShowCreateDialog) },
+            onClick = { onIntent(ProjectsIntent.ShowCreateDialog) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
@@ -114,7 +127,7 @@ fun ProjectsScreen(
             )
         ) {
             Text(
-                text = "Create Project",
+                text = stringResource(R.string.projects_create_button),
                 fontFamily = CodingFontFamily,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.padding(8.dp)
@@ -137,7 +150,7 @@ private fun ProjectItem(name: String, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "sdcard/projects/$name",
+            text = stringResource(R.string.projects_path_format, name),
             fontFamily = CodingFontFamily,
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = 12.sp,
@@ -159,24 +172,24 @@ private fun CreateProjectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Enter Project Name") },
+        title = { Text(stringResource(R.string.projects_dialog_title)) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = { Text("Project Name") },
+                placeholder = { Text(stringResource(R.string.projects_dialog_placeholder)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
             TextButton(onClick = { onCreate(name.trim()) }) {
-                Text("Create")
+                Text(stringResource(R.string.action_create))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )

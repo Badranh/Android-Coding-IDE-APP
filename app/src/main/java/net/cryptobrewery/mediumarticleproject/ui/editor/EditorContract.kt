@@ -1,5 +1,7 @@
 package net.cryptobrewery.mediumarticleproject.ui.editor
 
+import androidx.annotation.StringRes
+
 data class EditorState(
     val projectName: String = "",
     val projectPath: String = "",
@@ -22,5 +24,5 @@ sealed interface EditorIntent {
 }
 
 sealed interface EditorEffect {
-    data class ShowToast(val message: String) : EditorEffect
+    data class ShowToast(@StringRes val messageResId: Int) : EditorEffect
 }

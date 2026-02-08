@@ -10,10 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import net.cryptobrewery.mediumarticleproject.R
 import net.cryptobrewery.mediumarticleproject.data.ProjectRepository
 
 class EditorViewModel(
-    private val repository: ProjectRepository = ProjectRepository()
+    private val repository: ProjectRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorState())
@@ -76,32 +77,26 @@ class EditorViewModel(
     private fun saveFile() {
         val current = _state.value
         if (current.currentFile == null) {
-            viewModelScope.launch {
-                _effects.send(EditorEffect.ShowToast("No file selected"))
-            }
+            sendToast(R.string.msg_no_file_selected)
             return
         }
         if (!current.hasUnsavedChanges) {
-            viewModelScope.launch {
-                _effects.send(EditorEffect.ShowToast("No changes to save"))
-            }
+            sendToast(R.string.msg_no_changes)
             return
         }
         viewModelScope.launch {
             if (repository.saveFile(current.projectPath, current.currentFile, current.code)) {
                 _state.update { it.copy(hasUnsavedChanges = false) }
-                _effects.send(EditorEffect.ShowToast("Saved successfully"))
+                _effects.send(EditorEffect.ShowToast(R.string.msg_saved))
             } else {
-                _effects.send(EditorEffect.ShowToast("Failed to save file"))
+                _effects.send(EditorEffect.ShowToast(R.string.msg_save_failed))
             }
         }
     }
 
     private fun addFile(fileName: String) {
         if (fileName.contains(" ") || !fileName.contains(".")) {
-            viewModelScope.launch {
-                _effects.send(EditorEffect.ShowToast("File name must contain an extension and no spaces"))
-            }
+            sendToast(R.string.msg_file_name_invalid)
             return
         }
         viewModelScope.launch {
@@ -112,9 +107,9 @@ class EditorViewModel(
                         showAddFileDialog = false
                     )
                 }
-                _effects.send(EditorEffect.ShowToast("File created"))
+                _effects.send(EditorEffect.ShowToast(R.string.msg_file_created))
             } else {
-                _effects.send(EditorEffect.ShowToast("File already exists"))
+                _effects.send(EditorEffect.ShowToast(R.string.msg_file_exists))
             }
         }
     }
@@ -130,10 +125,16 @@ class EditorViewModel(
                         hasUnsavedChanges = if (state.currentFile == fileName) false else state.hasUnsavedChanges
                     )
                 }
-                _effects.send(EditorEffect.ShowToast("File deleted"))
+                _effects.send(EditorEffect.ShowToast(R.string.msg_file_deleted))
             } else {
-                _effects.send(EditorEffect.ShowToast("Failed to delete file"))
+                _effects.send(EditorEffect.ShowToast(R.string.msg_file_delete_failed))
             }
+        }
+    }
+
+    private fun sendToast(messageResId: Int) {
+        viewModelScope.launch {
+            _effects.send(EditorEffect.ShowToast(messageResId))
         }
     }
 }

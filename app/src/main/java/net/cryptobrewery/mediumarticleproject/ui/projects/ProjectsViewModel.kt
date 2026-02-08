@@ -10,10 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import net.cryptobrewery.mediumarticleproject.R
 import net.cryptobrewery.mediumarticleproject.data.ProjectRepository
 
 class ProjectsViewModel(
-    private val repository: ProjectRepository = ProjectRepository()
+    private val repository: ProjectRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProjectsState())
@@ -50,15 +51,11 @@ class ProjectsViewModel(
 
     private fun createProject(name: String) {
         if (name.isBlank()) {
-            viewModelScope.launch {
-                _effects.send(ProjectsEffect.ShowToast("Project name cannot be empty"))
-            }
+            sendToast(R.string.msg_project_name_empty)
             return
         }
         if (name.contains(".") || name.contains(" ")) {
-            viewModelScope.launch {
-                _effects.send(ProjectsEffect.ShowToast("Project name cannot contain dots or spaces"))
-            }
+            sendToast(R.string.msg_project_name_invalid)
             return
         }
         viewModelScope.launch {
@@ -69,9 +66,9 @@ class ProjectsViewModel(
                         showCreateDialog = false
                     )
                 }
-                _effects.send(ProjectsEffect.ShowToast("Project created successfully"))
+                _effects.send(ProjectsEffect.ShowToast(R.string.msg_project_created))
             } else {
-                _effects.send(ProjectsEffect.ShowToast("Project already exists"))
+                _effects.send(ProjectsEffect.ShowToast(R.string.msg_project_exists))
             }
         }
     }
@@ -81,6 +78,12 @@ class ProjectsViewModel(
             _state.update { it.copy(isLoading = true) }
             _effects.send(ProjectsEffect.NavigateToEditor(name))
             _state.update { it.copy(isLoading = false) }
+        }
+    }
+
+    private fun sendToast(messageResId: Int) {
+        viewModelScope.launch {
+            _effects.send(ProjectsEffect.ShowToast(messageResId))
         }
     }
 }
